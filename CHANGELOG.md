@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **Gas Canister Visibility**: the canister models on a worn harness are now shown only to other players by default; set `harness.show-own-canisters: true` to see your own as well
 - **Fire Control**: hooks now fire with right-click while holding a sword instead of the Swap Hands key (F), which swaps items normally again
 - **Sneak Release**: letting go of Sneak after reeling now lets go of the hooks, so one key reels and releases (`controls.release-on-sneak-release`)
 - **Jump Release On The Ground**: Jump now lets go of hooks while standing too, instead of being ignored until you were airborne

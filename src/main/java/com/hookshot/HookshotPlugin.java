@@ -31,7 +31,7 @@ public final class HookshotPlugin extends JavaPlugin {
         grapple.start();
 
         getServer().getPluginManager().registerEvents(new HarnessListener(grapple, harness), this);
-        harnessRenderer = HarnessRenderer.register(this, harness);
+        harnessRenderer = HarnessRenderer.register(this, harness, settings);
 
         HookshotCommand command = new HookshotCommand(this, harness);
         PluginCommand pluginCommand = getCommand("hookshot");
@@ -68,6 +68,9 @@ public final class HookshotPlugin extends JavaPlugin {
         settings = HookshotSettings.load(getConfig(), getLogger());
         harness.apply(settings);
         grapple.applySettings(settings);
+        if (harnessRenderer != null) {
+            harnessRenderer.applySettings(settings);
+        }
         if (harness.isRecipeRegistered()) {
             getServer().getOnlinePlayers().forEach(player -> player.discoverRecipe(harness.recipeKey()));
         }

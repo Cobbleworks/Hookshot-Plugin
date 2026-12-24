@@ -1,6 +1,7 @@
 package com.hookshot.harness;
 
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
+import com.hookshot.config.HookshotSettings;
 import io.papermc.paper.event.player.PlayerUntrackEntityEvent;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -46,23 +47,31 @@ public final class HarnessRenderer implements Listener {
     private final HarnessItem harness;
     private final HarnessDisplayPackets packets;
     private final Map<UUID, Canisters> equipped = new HashMap<>();
+    private boolean showOwnCanisters;
     private boolean failed;
 
-    private HarnessRenderer(Plugin plugin, HarnessItem harness, HarnessDisplayPackets packets) {
+    private HarnessRenderer(Plugin plugin, HarnessItem harness, HarnessDisplayPackets packets,
+                            HookshotSettings settings) {
         this.plugin = plugin;
         this.harness = harness;
         this.packets = packets;
+        applySettings(settings);
     }
 
-    public static HarnessRenderer register(Plugin plugin, HarnessItem harness) {
+    public static HarnessRenderer register(Plugin plugin, HarnessItem harness, HookshotSettings settings) {
         try {
-            HarnessRenderer renderer = new HarnessRenderer(plugin, harness, new HarnessDisplayPackets());
+            HarnessRenderer renderer = new HarnessRenderer(plugin, harness, new HarnessDisplayPackets(), settings);
             plugin.getServer().getPluginManager().registerEvents(renderer, plugin);
             return renderer;
         } catch (ReflectiveOperationException | LinkageError exception) {
             plugin.getLogger().log(Level.WARNING, "This Paper build does not support the harness canister packets.", exception);
             return null;
         }
+    }
+
+    /** Applies on the next tick, when each wearer's viewers are refreshed. */
+    public void applySettings(HookshotSettings settings) {
+        showOwnCanisters = settings.showOwnCanisters();
     }
 
     @EventHandler
@@ -163,7 +172,11 @@ public final class HarnessRenderer implements Listener {
 
             Set<Player> tracking = new HashSet<>(wearer.getTrackedBy());
             tracking.removeIf(viewer -> !viewer.canSee(wearer));
-            tracking.add(wearer);
+            if (showOwnCanisters) {
+                tracking.add(wearer);
+            } else {
+                tracking.remove(wearer);
+            }
             viewers.removeIf(viewer -> {
                 if (tracking.contains(viewer)) {
                     return false;

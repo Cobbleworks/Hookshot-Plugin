@@ -11,6 +11,9 @@ harness:
   # Hex color for leather harnesses (ignored for other materials).
   color: "#3B2F2F"
   name: "Grapple Harness"
+  # Other players always see the gas canisters on a worn harness.
+  # Set to true so wearers also see their own.
+  show-own-canisters: false
 
 # ===== CRAFTING RECIPE =====
 recipe:

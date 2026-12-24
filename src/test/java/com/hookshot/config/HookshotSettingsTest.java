@@ -7,6 +7,7 @@ import java.io.File;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HookshotSettingsTest {
@@ -18,6 +19,7 @@ class HookshotSettingsTest {
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml"));
         HookshotSettings settings = HookshotSettings.load(yaml, LOGGER, m -> true, m -> true);
 
+        assertFalse(settings.showOwnCanisters());
         assertEquals(40.0, settings.range());
         assertEquals(2, settings.maxHooks());
         assertEquals(100.0, settings.gasCapacity());
@@ -32,6 +34,15 @@ class HookshotSettingsTest {
         settings.recipeShape().forEach(row -> row.chars().filter(c -> c != ' ')
                 .forEach(c -> assertTrue(settings.recipeIngredients().containsKey((char) c),
                         "missing ingredient for " + (char) c)));
+    }
+
+    @Test
+    void ownCanistersAreHiddenUnlessEnabled() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        assertFalse(HookshotSettings.load(yaml, LOGGER, m -> true, m -> true).showOwnCanisters());
+
+        yaml.set("harness.show-own-canisters", true);
+        assertTrue(HookshotSettings.load(yaml, LOGGER, m -> true, m -> true).showOwnCanisters());
     }
 
     @Test
