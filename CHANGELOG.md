@@ -6,10 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Spinning Slash**: press Swap Hands (F) in mid-air with a sword to spin and cut everything along your path, once per target, with normal sword damage and enchantments (`spin`)
+- **Double Fire**: hold Sneak and right-click with no hooks out to fire both hooks in a V, then get pulled between them (`controls.double-fire`, `hooks.double-fire-spread`)
+- **Wall Kick**: press Jump next to a wall in mid-air to push off it (`wall-kick`)
+- **Orbiting**: movement keys across the rope while reeling now curve you around the anchor (`rope.orbit`)
+- **Hip Hooks**: ropes leave from the left and right hip in turn instead of the center of the body
+
 ### Changed
 
+- **Reeling Keeps Your Speed**: the reel now adds thrust instead of capping your motion, so reeling out of a fast swing bends its speed toward the anchor. Default `rope.reel-speed` is 1.2 (was 0.8)
+- **Stronger Air Hits**: the speed bonus starts at 0.5 (was 0.7), grows by 0.8 per block/tick (was 0.6), and caps at 1.5 (was 1.0). Hits also use your highest speed of the last `combat.speed-memory-ticks`, so braking on arrival no longer cancels the bonus
 - **Gas Canister Visibility**: the canister models on a worn harness are now shown only to other players by default; set `harness.show-own-canisters: true` to see your own as well
-- **Fire Control**: hooks now fire with right-click while holding a sword instead of the Swap Hands key (F), which swaps items normally again
+- **Fire Control**: hooks now fire with right-click while holding a sword instead of the Swap Hands key (F), which swaps items normally on the ground
 - **Sneak Release**: letting go of Sneak after reeling now lets go of the hooks, so one key reels and releases (`controls.release-on-sneak-release`)
 - **Jump Release On The Ground**: Jump now lets go of hooks while standing too, instead of being ignored until you were airborne
 - **Free Hanging**: holding Sneak at full reel no longer uses gas
@@ -17,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Teleport Damage**: a teleport no longer counts as speed for the melee bonus
 - **Ground Rope Yank**: walking over steps, stairs, or small drops while hooked no longer pulls you back toward the anchor; the rope stays slack until you drop `rope.ground-slack-drop` below where you left the ground
 
 ## [2.0.0] - 2026-11-18

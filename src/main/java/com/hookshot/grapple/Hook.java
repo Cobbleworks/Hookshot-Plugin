@@ -23,10 +23,12 @@ final class Hook {
     private final Vector head;
     private boolean attached;
     private boolean returning;
+    /** Hip the rope leaves from: -1 left, 1 right. */
+    final int side;
     double ropeLength;
 
     private Hook(World world, Vector start, Block block, Entity entity, Vector entityOffset, Vector fixedTarget,
-                 boolean miss, RopeRenderer rope) {
+                 boolean miss, int side, RopeRenderer rope) {
         this.world = world;
         this.head = start.clone();
         this.block = block;
@@ -34,20 +36,23 @@ final class Hook {
         this.entityOffset = entityOffset;
         this.fixedTarget = fixedTarget;
         this.miss = miss;
+        this.side = side;
         this.rope = rope;
     }
 
-    static Hook toBlock(World world, Vector start, Vector hitPosition, Block block, RopeRenderer rope) {
-        return new Hook(world, start, block, null, null, hitPosition.clone(), false, rope);
+    static Hook toBlock(World world, Vector start, Vector hitPosition, Block block, int side,
+                        RopeRenderer rope) {
+        return new Hook(world, start, block, null, null, hitPosition.clone(), false, side, rope);
     }
 
-    static Hook toEntity(World world, Vector start, Vector hitPosition, Entity entity, RopeRenderer rope) {
+    static Hook toEntity(World world, Vector start, Vector hitPosition, Entity entity, int side,
+                         RopeRenderer rope) {
         Vector offset = hitPosition.clone().subtract(entity.getLocation().toVector());
-        return new Hook(world, start, null, entity, offset, null, false, rope);
+        return new Hook(world, start, null, entity, offset, null, false, side, rope);
     }
 
-    static Hook miss(World world, Vector start, Vector end, RopeRenderer rope) {
-        return new Hook(world, start, null, null, null, end.clone(), true, rope);
+    static Hook miss(World world, Vector start, Vector end, int side, RopeRenderer rope) {
+        return new Hook(world, start, null, null, null, end.clone(), true, side, rope);
     }
 
     World world() {

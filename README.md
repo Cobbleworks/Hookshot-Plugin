@@ -16,10 +16,12 @@ Hookshot adds a **Grapple Harness**: leggings that fire hooks from the hips. Bot
 
 - Wearable harness in the leggings slot, so both hands stay free
 - Up to two hooks at once that anchor to blocks, mobs, and vehicles
-- Real rope physics: pendulum swings, reeling, and momentum carried after release
+- Real rope physics: pendulum swings, gas-powered reeling, and momentum carried after release
+- V-shaped double shots from both hips
+- Wall kicks and orbiting around an anchor
 - Air control with W/A/S/D while swinging
 - A gas supply for reeling and mid-air bursts that refills on the ground
-- Bonus melee damage when striking at speed
+- Bonus melee damage when striking at speed, and a mid-air spinning slash
 - Smooth rope rendering with display entities
 - Craftable, or handed out with `/hookshot give`
 - No external dependencies
@@ -65,11 +67,14 @@ To get the feel for it, fire a hook at a high wall, walk off a ledge, and let th
 | Input | Action |
 |-------|--------|
 | **Right-click** with a sword | Fire a hook where you aim (click again for each hook; holding the button does not repeat). With two hooks out, a new one replaces the oldest. |
+| **Sneak + right-click** with no hooks out | Fire both hooks at once in a V. Keep holding Sneak to be pulled between them |
 | **Hold Sneak** | Reel in toward your hooks (uses gas). Fully reeled in, you hang on the spot for free. |
 | **Release Sneak** after reeling | Let go and keep your momentum (`controls.release-on-sneak-release`) |
 | **Jump** with hooks out | Let go: in mid-air you keep your momentum, on the ground you just jump |
 | **Jump** in mid-air with no hooks out | Gas burst in the direction you look. It cancels motion going elsewhere, so you can change course mid-swing |
-| **W / A / S / D** in mid-air | Steer while reeling, swinging, or carrying momentum |
+| **Jump** in mid-air next to a wall | Kick off the wall, with or without hooks out (uses a little gas) |
+| **Swap Hands (F)** in mid-air with a sword | Spinning slash that cuts everything along your path (uses gas). On the ground, F swaps items as usual |
+| **W / A / S / D** in mid-air | Steer while swinging or carrying momentum. While reeling, curve around the anchor |
 | **Attack** | Extended sword reach and bonus melee damage at high speed |
 
 While the harness is worn and you hold any sword, right-click fires hooks instead of interacting with blocks (doors, chests, etc.). Switch to another item to use blocks normally.
@@ -91,8 +96,9 @@ When you stand on the ground while hooked, the rope stays out for `hooks.auto-re
 A fired hook flies to the target point (`hooks.travel-speed`) and anchors there. From then on, the server simulates your movement every tick and sends you the result:
 
 - **Swinging:** the rope keeps you within its length of the anchor. You move freely around the anchor but cannot fly away from it, which is what makes a pendulum swing.
-- **Reeling:** holding Sneak pulls you toward the hook and slows you to a stop as you arrive. With two hooks, the pull settles between them. Keep holding Sneak to hang in place.
+- **Reeling:** holding Sneak adds speed toward the hook, up to `rope.reel-speed`. If you are already faster, you keep your speed and it bends toward the anchor. You only brake just before you arrive. Press a movement key across the rope to curve around the anchor (`rope.orbit`), for example to get behind a large mob. With two hooks, the pull settles between them. Keep holding Sneak to hang in place.
 - **Momentum:** air drag is much lower than vanilla (`movement.air-drag`), so swings keep their speed. When you let go, that momentum carries for `movement.momentum-ticks` before vanilla physics take over.
+- **Wall kicks:** pressing Jump next to a wall in mid-air lets go of your hooks and pushes you away from it, bent toward where you look. Speed along the wall is kept.
 - **Air control:** while swinging or carrying momentum, the movement keys can build horizontal speed up to 0.3 blocks per tick. At higher speeds, steer to turn or press against your direction of travel to brake.
 - **Ground:** on the ground the rope pays out freely, so you can walk around while hooked. It stays slack when you step off the ground until you drop `rope.ground-slack-drop` below where you left it, so steps, stairs, and small hops never yank you back. Running off a real ledge still starts a swing. Hooks retract on their own after `hooks.auto-retract-ground-ticks`.
 
@@ -100,13 +106,15 @@ Hooks break when the anchor block is broken, the hooked entity dies, or the enti
 
 ### **Gas**
 
-Reeling uses gas every tick (hanging at full reel is free), and a mid-air burst uses a chunk at once. A burst sends you where you look: speed already heading that way is kept, and motion in other directions is cancelled (`gas.burst-redirect`), so a burst can overpower a hard swing to change course. Swinging and firing hooks are free. Gas refills while you stand on the ground, after a short delay. When the tank is empty you can still swing, but you can't reel or burst.
+Reeling uses gas every tick (hanging at full reel is free). Mid-air bursts, wall kicks, and spinning slashes each use a chunk at once. A burst sends you where you look: speed already heading that way is kept, and motion in other directions is cancelled (`gas.burst-redirect`), so a burst can overpower a hard swing to change course. Swinging and firing hooks are free. Gas refills while you stand on the ground, after a short delay. When the tank is empty you can still swing, but you can't reel, burst, wall kick, or spin.
 
 ### **Combat**
 
 With the harness equipped, swords gain 0.75 blocks of reach. Landed sword hits play a slice sound and show a sweep particle, controlled by `effects.sounds` and `effects.particles`.
 
-Melee hits land harder when you are moving fast. Above `combat.speed-threshold` (sprinting is about 0.28 blocks/tick), every extra block per tick adds `combat.bonus-per-speed` damage, capped at `combat.max-bonus`. Wearing the harness also scales fall damage by `combat.fall-damage-multiplier`, and you take no fall damage while hanging on a rope.
+Melee hits land harder when you are moving fast. Above `combat.speed-threshold` (sprinting is about 0.28 blocks/tick), every extra block per tick adds `combat.bonus-per-speed` damage, capped at `combat.max-bonus`. Your highest speed from the last `combat.speed-memory-ticks` counts, so braking as you reach a target does not weaken the hit. Wearing the harness also scales fall damage by `combat.fall-damage-multiplier`, and you take no fall damage while hanging on a rope.
+
+**Spinning slash:** press Swap Hands (F) in mid-air with a sword. For `spin.duration-ticks`, you spin and hit everything within `spin.reach` of your path, each target once. Every hit is a fully charged sword attack with your enchantments, the speed bonus, and `spin.damage-multiplier` on top. Your own pets and armor stands are spared, and clicking to attack does nothing until the spin ends. The spin uses the trident riptide pose, which lowers your own camera while it plays; set `spin.animation: false` to keep the camera still.
 
 ## **Crafting**
 
@@ -130,6 +138,8 @@ All values are in blocks and ticks (20 ticks = 1 second). Apply changes with `/h
 | `harness.show-own-canisters` | `false` | Whether wearers also see their own gas canisters. Other players always see them |
 | `recipe.enabled` / `recipe.shape` / `recipe.ingredients` | see above | Crafting recipe |
 | `controls.release-on-sneak-release` | `true` | Letting go of Sneak after reeling also lets go of the hooks |
+| `controls.double-fire` | `true` | Sneak + right-click with no hooks out fires both hooks in a V |
+| `hooks.double-fire-spread` | `15.0` | Degrees each hook of a double shot aims to its side. Narrows when a hook would miss |
 | `hooks.range` | `40.0` | Maximum firing distance |
 | `hooks.max-hooks` | `2` | Hooks out at once (1-4) |
 | `hooks.travel-speed` | `4.0` | Hook flight speed per tick |
@@ -137,21 +147,28 @@ All values are in blocks and ticks (20 ticks = 1 second). Apply changes with `/h
 | `hooks.hook-entities` / `hooks.hook-players` | `true` / `false` | What hooks may anchor to besides blocks |
 | `hooks.auto-retract-ground-ticks` | `40` | Retract after standing this long (0 = never) |
 | `rope.min-length` | `1.5` | Shortest reeled rope |
-| `rope.reel-speed` / `rope.reel-acceleration` | `0.8` / `0.3` | Top pull speed and how quickly the reel reaches it |
+| `rope.reel-speed` / `rope.reel-acceleration` | `1.2` / `0.3` | Speed the reel builds up to and how quickly. Faster swings keep their speed |
+| `rope.orbit` | `0.85` | Largest share of your speed that goes sideways when you steer across the rope while reeling (0 = always straight) |
 | `rope.ground-slack-drop` | `1.25` | How far you can drop after stepping off the ground before the rope tightens |
 | `rope.block` / `rope.width` | `GRAY_CONCRETE` / `0.05` | Rope appearance |
 | `movement.air-drag` | `0.995` | Velocity kept per tick while swinging (vanilla is 0.91) |
 | `movement.steer-acceleration` | `0.04` | How quickly W/A/S/D changes your motion. Momentum flight uses half this value |
 | `movement.max-speed` | `3.0` | Speed cap |
 | `movement.momentum-ticks` | `40` | Momentum carry after letting go |
+| `wall-kick.enabled` / `wall-kick.power` / `wall-kick.lift` | `true` / `0.8` / `0.5` | Wall kick and its sideways and upward speed |
+| `wall-kick.gas-cost` / `wall-kick.cooldown-ticks` | `5.0` / `8` | Wall kick limits |
 | `gas.capacity` | `100.0` | Tank size |
 | `gas.reel-cost` | `0.5` | Gas per tick of reeling |
 | `gas.burst-enabled` / `gas.burst-cost` / `gas.burst-power` / `gas.burst-cooldown-ticks` | `true` / `20.0` / `1.1` / `10` | Mid-air gas burst |
 | `gas.burst-redirect` | `1.0` | How much motion not going where you look a burst cancels (0 = add on top) |
 | `gas.regen-per-tick` / `gas.regen-delay-ticks` | `1.0` / `20` | Refill on the ground |
 | `combat.momentum-damage` | `true` | Speed-based melee bonus |
-| `combat.speed-threshold` / `combat.bonus-per-speed` / `combat.max-bonus` | `0.7` / `0.6` / `1.0` | Bonus curve |
+| `combat.speed-threshold` / `combat.bonus-per-speed` / `combat.max-bonus` | `0.5` / `0.8` / `1.5` | Bonus curve |
+| `combat.speed-memory-ticks` | `8` | How long your highest speed keeps counting for hits |
 | `combat.fall-damage-multiplier` | `0.5` | Fall damage while wearing the harness |
+| `spin.enabled` / `spin.gas-cost` / `spin.duration-ticks` / `spin.cooldown-ticks` | `true` / `15.0` / `12` / `30` | Spinning slash. The cooldown counts from the start of the spin |
+| `spin.reach` / `spin.damage-multiplier` / `spin.boost` | `2.0` / `1.25` / `0.4` | Blade reach beyond the body, extra damage, and starting speed boost |
+| `spin.animation` | `true` | Use the riptide spin pose, which lowers your own camera |
 | `effects.sounds` / `effects.particles` | `true` / `true` | Feedback effects |
 
 Out-of-range values are clamped to safe limits, and invalid materials fall back to the defaults with a console warning.

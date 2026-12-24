@@ -6,6 +6,7 @@ import com.hookshot.grapple.GrappleManager;
 import com.hookshot.harness.HarnessItem;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -30,6 +31,7 @@ import org.bukkit.event.player.PlayerInputEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -84,6 +86,14 @@ public final class HarnessListener implements Listener {
         grapple.fire(player);
     }
 
+    /** Swap Hands (F) in mid-air with a sword spins; on the ground it swaps items as usual. */
+    @EventHandler(ignoreCancelled = true)
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        if (grapple.spin(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler
     public void onInput(PlayerInputEvent event) {
         grapple.handleInput(event.getPlayer(), event.getInput());
@@ -112,7 +122,9 @@ public final class HarnessListener implements Listener {
                     .append(Component.text(grapple.settings().releaseOnSneakRelease()
                             ? " hold to reel, release to let go  " : " reel  ", NamedTextColor.GRAY))
                     .append(Component.text("Jump", NamedTextColor.YELLOW))
-                    .append(Component.text(" let go / burst  ", NamedTextColor.GRAY))
+                    .append(Component.text(" let go / burst / wall kick  ", NamedTextColor.GRAY))
+                    .append(Component.text("Swap Hands", NamedTextColor.YELLOW))
+                    .append(Component.text(" spin in mid-air  ", NamedTextColor.GRAY))
                     .append(Component.text("WASD", NamedTextColor.YELLOW))
                     .append(Component.text(" steer", NamedTextColor.GRAY)));
         }
@@ -134,14 +146,26 @@ public final class HarnessListener implements Listener {
         }
     }
 
+    /** The spin does the cutting. A click in the riptide pose would deal no weapon damage. */
+    @EventHandler(ignoreCancelled = true)
+    public void onClickDuringSpin(PrePlayerAttackEntityEvent event) {
+        if (grapple.isClickDuringSpin(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onMomentumHit(EntityDamageByEntityEvent event) {
         HookshotSettings settings = grapple.settings();
-        if (!settings.momentumDamage() || event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK
+        if (event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK
                 || !(event.getDamager() instanceof Player player) || !grapple.canUse(player)) {
             return;
         }
-        double excess = grapple.currentSpeed(player) - settings.momentumSpeedThreshold();
+        if (grapple.isSpinStrike(player)) {
+            event.setDamage(event.getDamage() * settings.spinDamageMultiplier());
+        }
+        double excess = settings.momentumDamage()
+                ? grapple.strikeSpeed(player) - settings.momentumSpeedThreshold() : 0.0;
         if (excess <= 0) {
             return;
         }

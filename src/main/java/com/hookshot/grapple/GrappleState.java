@@ -3,7 +3,9 @@ package com.hookshot.grapple;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** Per-player grapple state. Kept until the player quits, so gas is not refilled by re-equipping. */
@@ -41,6 +43,22 @@ final class GrappleState {
     int freeFlightTicks;
     int fireCooldown;
     int burstCooldown;
+    int wallKickCooldown;
+    /** Ticks left in the current spinning slash; 0 when not spinning. */
+    int spinTicks;
+    int spinCooldown;
+    /** The spinning slash is dealing damage right now, so its multiplier applies. */
+    boolean spinStriking;
+    /** The riptide pose was turned on by this spin and has to be turned off again. */
+    boolean spinAnimating;
+    final Set<UUID> spinHits = new HashSet<>();
+    /** Feet position at the previous spin tick; the blades sweep from there. */
+    Vector lastSpinPosition;
+    /** Hip that fired last: -1 left, 1 right. */
+    int lastSide = -1;
+    /** Highest recent speed, so braking on arrival does not weaken the hit. */
+    double strikeSpeed;
+    int strikeSpeedAge;
     int hudTicks;
     int effectTicker;
 
@@ -73,6 +91,35 @@ final class GrappleState {
     /** Best estimate of the player's current velocity. */
     Vector currentVelocity() {
         return commanding ? simulatedVelocity.clone() : smoothedVelocity();
+    }
+
+    /** Remembers the best speed of the last few ticks for {@link #strikeSpeed}. */
+    void trackStrikeSpeed(int memoryTicks) {
+        double speed = currentVelocity().length();
+        if (speed >= strikeSpeed || ++strikeSpeedAge > memoryTicks) {
+            strikeSpeed = speed;
+            strikeSpeedAge = 0;
+        }
+    }
+
+    /** Position jumped (teleport, respawn): the next position change is not real movement. */
+    void forgetMovement() {
+        lastPosition = null;
+        measuredVelocity = new Vector();
+        previousMeasuredVelocity = new Vector();
+        strikeSpeed = 0.0;
+        strikeSpeedAge = 0;
+    }
+
+    /** The hip with fewer hooks, alternating when both are equal. */
+    int nextSide() {
+        int balance = 0;
+        for (Hook hook : hooks) {
+            if (!hook.isMiss()) {
+                balance += hook.side;
+            }
+        }
+        return balance == 0 ? -lastSide : -Integer.signum(balance);
     }
 
     int hookCount() {

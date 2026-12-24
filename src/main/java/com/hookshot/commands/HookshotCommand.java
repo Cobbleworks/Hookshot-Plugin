@@ -46,6 +46,9 @@ public final class HookshotCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("Wear the harness as leggings, then:", NamedTextColor.GRAY));
         line(sender, "Right-click with a sword", "fire a hook where you aim (up to "
                 + plugin.settings().maxHooks() + " at once)");
+        if (plugin.settings().doubleFire() && plugin.settings().maxHooks() >= 2) {
+            line(sender, "Sneak + right-click", "fire both hooks at once in a V");
+        }
         line(sender, "Hold Sneak", "reel in toward your hooks (uses gas)");
         if (plugin.settings().releaseOnSneakRelease()) {
             line(sender, "Release Sneak", "let go and keep your momentum");
@@ -54,7 +57,13 @@ public final class HookshotCommand implements CommandExecutor, TabCompleter {
             line(sender, "Jump", "let go and keep your momentum");
         }
         line(sender, "Jump in mid-air, no hooks", "gas burst where you look");
-        line(sender, "W A S D in mid-air", "steer your swing or flight");
+        if (plugin.settings().wallKickEnabled()) {
+            line(sender, "Jump in mid-air next to a wall", "kick off the wall");
+        }
+        if (plugin.settings().spinEnabled()) {
+            line(sender, "Swap Hands (F) in mid-air with a sword", "spinning slash (uses gas)");
+        }
+        line(sender, "W A S D in mid-air", "steer your swing or flight, or curve around the anchor while reeling");
         sender.sendMessage(Component.text("Gas refills on the ground. Fast melee hits deal bonus damage.",
                 NamedTextColor.GRAY));
         if (sender.hasPermission("hookshot.give")) {

@@ -35,6 +35,9 @@ controls:
   # Letting go of Sneak after reeling also lets go of the hooks, so one key reels and releases.
   # Set to false to keep the rope out after reeling (then only Jump lets go).
   release-on-sneak-release: true
+  # Holding Sneak while firing with no hooks out shoots both hooks at once in a V.
+  # Keep holding Sneak to be pulled between them as soon as they land. Needs max-hooks 2 or more.
+  double-fire: true
 
 # ===== HOOKS =====
 hooks:
@@ -44,6 +47,9 @@ hooks:
   max-hooks: 2
   # How fast a fired hook travels (blocks per tick).
   travel-speed: 4.0
+  # Degrees each hook of a double shot aims to its side. The V narrows by itself
+  # when a hook would miss at the full angle.
+  double-fire-spread: 15.0
   # Minimum ticks between two shots.
   fire-cooldown-ticks: 4
   # Allow hooking mobs, vehicles, and other non-player entities.
@@ -57,10 +63,14 @@ hooks:
 rope:
   # Shortest length a rope can be reeled to.
   min-length: 1.5
-  # Top pull speed in blocks per tick. The reel slows down as you approach the anchor.
-  reel-speed: 0.8
+  # Speed the reel builds up to, in blocks per tick. It never slows you down: a faster swing
+  # keeps its speed and bends toward the anchor. The reel only brakes just before you arrive.
+  reel-speed: 1.2
   # How quickly the pull speeds up. 0 applies the requested pull speed immediately.
   reel-acceleration: 0.3
+  # Pressing a movement key across the rope while reeling curves you around the anchor.
+  # This is the largest share of your speed that goes sideways (0 = always reel straight, max 0.95).
+  orbit: 0.85
   # After stepping off the ground the rope stays slack until you drop this far below where
   # you left it, so steps, stairs, and small hops never yank you back toward the anchor.
   ground-slack-drop: 1.25
@@ -80,6 +90,18 @@ movement:
   max-speed: 3.0
   # How long momentum is carried after letting go, before vanilla physics take over.
   momentum-ticks: 40
+
+# ===== WALL KICK =====
+# Press Jump next to a wall in mid-air to push off it, with or without hooks out.
+wall-kick:
+  enabled: true
+  # Push away from the wall, bent toward where you look (blocks per tick).
+  power: 0.8
+  # Upward speed. A faster climb is kept.
+  lift: 0.5
+  # Without enough gas, Jump lets go of the hooks as usual.
+  gas-cost: 5.0
+  cooldown-ticks: 8
 
 # ===== GAS =====
 gas:
@@ -104,13 +126,35 @@ combat:
   # Melee hits deal bonus damage when the attacker is moving fast.
   momentum-damage: true
   # Speed (blocks/tick) above which the bonus starts. Sprinting is about 0.28.
-  speed-threshold: 0.7
-  # Bonus damage per block/tick above the threshold (0.6 = +60%).
-  bonus-per-speed: 0.6
-  # Maximum bonus (1.0 = double damage).
-  max-bonus: 1.0
+  speed-threshold: 0.5
+  # Bonus damage per block/tick above the threshold (0.8 = +80%).
+  bonus-per-speed: 0.8
+  # Maximum bonus (1.5 = +150%).
+  max-bonus: 1.5
+  # Hits use your highest speed from the last few ticks, so braking as you arrive
+  # does not weaken them.
+  speed-memory-ticks: 8
   # Fall damage multiplier while wearing the harness (0 = no fall damage).
   fall-damage-multiplier: 0.5
+
+# ===== SPINNING SLASH =====
+# Press Swap Hands (F) in mid-air with a sword to spin and cut everything along your path.
+# Each target is hit once per spin, with your sword's normal damage and enchantments.
+spin:
+  enabled: true
+  gas-cost: 15.0
+  duration-ticks: 12
+  # Counted from the start of the spin.
+  cooldown-ticks: 30
+  # How far the blades reach beyond your body, in blocks.
+  reach: 2.0
+  # Applied on top of the speed bonus (1.25 = +25%).
+  damage-multiplier: 1.25
+  # Speed added where you look when the spin starts.
+  boost: 0.4
+  # Use the trident riptide spin. It lowers your own camera while it plays, like a real riptide.
+  # Set to false for only particles and sounds.
+  animation: true
 
 # ===== EFFECTS =====
 effects:

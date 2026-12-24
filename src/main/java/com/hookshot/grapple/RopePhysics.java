@@ -1,5 +1,6 @@
 package com.hookshot.grapple;
 
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 /**
@@ -15,6 +16,10 @@ public final class RopePhysics {
     public static final double MAX_CORRECTION = 1.0;
     private static final double REEL_STOP_DISTANCE = 0.05;
     private static final double AIR_STEERING_SPEED = 0.30;
+    /** How much of the sideways motion a reel turns toward its goal each tick. */
+    private static final double REEL_TURN_RATE = 0.25;
+    /** Part of the reel's speed always goes toward the anchor, so every reel closes in. */
+    private static final double MAX_SIDEWAYS_SHARE = 0.95;
 
     private RopePhysics() {
     }
@@ -58,27 +63,70 @@ public final class RopePhysics {
         return distance <= minLength ? offset.zero() : offset.multiply(1.0 - minLength / distance);
     }
 
-    /** Drives the reel toward the average anchor displacement and brakes as it closes the gap. */
+    /**
+     * One tick of gas thrust toward the average anchor displacement. The reel adds speed up to
+     * {@code reelSpeed} and never takes any away: a faster swing keeps its speed and is bent
+     * toward the anchor. Only motion away from the anchor is dropped. Near the anchor the
+     * whole motion brakes, so the player arrives without hitting the wall.
+     *
+     * @param steering the movement keys; pressing across the rope curves the path around the anchor
+     * @param orbit    largest share of the speed that may go sideways while steering (0-1)
+     */
     static Vector reelVelocity(Vector displacement, Vector currentVelocity, Vector steering,
-                               double maxSpeed, double acceleration) {
+                               double reelSpeed, double acceleration, double orbit) {
         double distance = displacement.length();
         if (distance <= REEL_STOP_DISTANCE) {
             return new Vector();
         }
 
         Vector direction = displacement.clone().multiply(1.0 / distance);
-        // Cover at most half the remaining distance per tick, even when starting from a fast swing.
-        double speed = Math.min(maxSpeed, distance * 0.5);
-        if (acceleration > 0.0) {
-            double forwardSpeed = Math.max(0.0, currentVelocity.dot(direction));
-            speed = Math.min(speed, forwardSpeed + acceleration);
+        double radial = currentVelocity.dot(direction);
+        Vector sideways = currentVelocity.clone().subtract(direction.clone().multiply(radial));
+        double speed = Math.hypot(Math.max(0.0, radial), sideways.length());
+        if (speed < reelSpeed) {
+            speed = acceleration > 0.0 ? Math.min(reelSpeed, speed + acceleration) : reelSpeed;
         }
+        // Cover at most half the remaining distance per tick, even when starting from a fast swing.
+        speed = Math.min(speed, distance * 0.5);
 
-        Vector lateral = steering.clone().subtract(direction.clone().multiply(steering.dot(direction)));
-        clampSpeed(lateral, speed * 0.5);
-        Vector velocity = direction.multiply(speed).add(lateral);
-        clampSpeed(velocity, speed);
-        return velocity;
+        Vector orbiting = new Vector();
+        double steeringLength = steering.length();
+        if (steeringLength > 0.0) {
+            orbiting = steering.clone().subtract(direction.clone().multiply(steering.dot(direction)))
+                    .multiply(orbit * speed / steeringLength);
+        }
+        sideways.add(orbiting.subtract(sideways).multiply(REEL_TURN_RATE));
+        clampSpeed(sideways, speed * MAX_SIDEWAYS_SHARE);
+        double forward = Math.sqrt(Math.max(0.0, speed * speed - sideways.lengthSquared()));
+        return direction.multiply(forward).add(sideways);
+    }
+
+    /** Unit vector to the right of a player with the given yaw. */
+    static Vector right(float yawDegrees) {
+        double yaw = Math.toRadians(yawDegrees);
+        return new Vector(-Math.cos(yaw), 0, -Math.sin(yaw));
+    }
+
+    /** Turns a unit look direction sideways by {@code degrees}; positive is to the player's right. */
+    static Vector spread(Vector look, float yawDegrees, double degrees) {
+        double angle = Math.toRadians(degrees);
+        return look.clone().multiply(Math.cos(angle)).add(right(yawDegrees).multiply(Math.sin(angle)));
+    }
+
+    /**
+     * Velocity after pushing off a wall. Speed along the wall is kept and speed into it is lost.
+     * The push goes away from the wall, bent toward where the player looks.
+     *
+     * @param normal horizontal unit vector pointing away from the wall
+     */
+    static Vector wallKick(Vector velocity, Vector normal, Vector look, double power, double lift) {
+        Vector push = new Vector(look.getX(), 0, look.getZ());
+        push.subtract(normal.clone().multiply(Math.min(0.0, push.dot(normal)))).add(normal);
+        push.normalize().multiply(power);
+
+        Vector result = velocity.clone();
+        result.subtract(normal.clone().multiply(Math.min(0.0, result.dot(normal)))).add(push);
+        return result.setY(Math.max(velocity.getY(), lift));
     }
 
     /**
@@ -124,6 +172,17 @@ public final class RopePhysics {
         Vector along = direction.clone().multiply(Math.max(0.0, velocity.dot(direction)));
         Vector rest = velocity.clone().subtract(along).multiply(1.0 - redirect);
         return along.add(rest).add(direction.clone().multiply(power));
+    }
+
+    /** Whether a target box comes within {@code radius} of the path from {@code from} to {@code to}. */
+    static boolean pathTouches(BoundingBox target, Vector from, Vector to, double radius) {
+        BoundingBox reach = target.clone().expand(radius);
+        if (reach.contains(from) || reach.contains(to)) {
+            return true;
+        }
+        Vector path = to.clone().subtract(from);
+        double length = path.length();
+        return length > 1.0E-6 && reach.rayTrace(from, path, length) != null;
     }
 
     /** Scales the vector down to {@code maxSpeed} if it is faster. */

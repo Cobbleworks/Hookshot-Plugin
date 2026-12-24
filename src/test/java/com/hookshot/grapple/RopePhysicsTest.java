@@ -1,5 +1,6 @@
 package com.hookshot.grapple;
 
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 
@@ -65,7 +66,7 @@ class RopePhysicsTest {
         for (int tick = 0; tick < 10; tick++) {
             double distance = position.distance(anchor);
             Vector remaining = RopePhysics.reelDisplacement(position, anchor, minLength);
-            Vector nextVelocity = RopePhysics.reelVelocity(remaining, velocity, steering, 0.8, 0.3);
+            Vector nextVelocity = RopePhysics.reelVelocity(remaining, velocity, steering, 0.8, 0.3, 0.85);
             assertTrue(nextVelocity.length() <= velocity.length() + EPS);
             position.add(nextVelocity);
             assertTrue(position.distance(anchor) >= minLength);
@@ -83,7 +84,7 @@ class RopePhysicsTest {
         Vector velocity = new Vector(-3, 0, 0);
 
         for (double expectedSpeed : new double[]{0.3, 0.6, 0.8, 0.8}) {
-            velocity = RopePhysics.reelVelocity(remaining, velocity, new Vector(), 0.8, 0.3);
+            velocity = RopePhysics.reelVelocity(remaining, velocity, new Vector(), 0.8, 0.3, 0.85);
             assertEquals(expectedSpeed, velocity.getX(), EPS);
         }
     }
@@ -98,7 +99,7 @@ class RopePhysicsTest {
         for (int tick = 0; tick < 10; tick++) {
             Vector remaining = RopePhysics.reelDisplacement(position, left, 1.5)
                     .add(RopePhysics.reelDisplacement(position, right, 1.5)).multiply(0.5);
-            velocity = RopePhysics.reelVelocity(remaining, velocity, new Vector(), 0.8, 0.3);
+            velocity = RopePhysics.reelVelocity(remaining, velocity, new Vector(), 0.8, 0.3, 0.85);
             position.add(velocity);
         }
 
@@ -234,5 +235,95 @@ class RopePhysicsTest {
         assertEquals(-2.5, result.getX(), EPS);
         assertEquals(0.7, result.getY(), EPS);
         assertEquals(0.8, result.getZ(), EPS);
+    }
+
+    @Test
+    void reelKeepsAFastSwingsSpeedAndBendsItTowardTheAnchor() {
+        Vector position = new Vector(0, 0, 0);
+        Vector anchor = new Vector(0, 0, 30);
+        Vector velocity = new Vector(2.0, 0, 0);
+
+        for (int tick = 0; tick < 10; tick++) {
+            Vector remaining = RopePhysics.reelDisplacement(position, anchor, 1.5);
+            velocity = RopePhysics.reelVelocity(remaining, velocity, new Vector(), 1.2, 0.3, 0.85);
+            assertEquals(2.0, velocity.length(), 1.0E-6);
+            position.add(velocity);
+        }
+
+        assertTrue(velocity.dot(RopePhysics.direction(position, anchor)) > 1.7, "most speed should head for the anchor");
+    }
+
+    @Test
+    void steeringAcrossTheRopeCurvesBehindTheTargetAndStillArrives() {
+        Vector anchor = new Vector(0, 0, 0);
+        Vector position = new Vector(0, 0, -20);
+        Vector velocity = new Vector();
+        double turned = 0.0;
+        int ticks = 0;
+
+        while (position.length() > 1.6 && ticks++ < 200) {
+            Vector before = position.clone();
+            Vector toAnchor = RopePhysics.direction(position, anchor);
+            Vector right = new Vector(-toAnchor.getZ(), 0, toAnchor.getX()).multiply(0.04);
+            velocity = RopePhysics.reelVelocity(RopePhysics.reelDisplacement(position, anchor, 1.5), velocity,
+                    right, 1.2, 0.3, 0.85);
+            position.add(velocity);
+            if (position.length() > 3.0) {
+                turned += before.angle(position);
+            }
+        }
+
+        assertTrue(ticks < 200, "an orbit has to close in on the anchor");
+        assertTrue(Math.toDegrees(turned) > 120.0, "turned only " + Math.toDegrees(turned) + " degrees");
+    }
+
+    @Test
+    void zeroOrbitReelsStraight() {
+        Vector velocity = RopePhysics.reelVelocity(new Vector(0, 0, 20), new Vector(), new Vector(0.04, 0, 0),
+                1.2, 0.3, 0.0);
+        assertEquals(0.0, velocity.getX(), EPS);
+        assertEquals(0.3, velocity.getZ(), EPS);
+    }
+
+    @Test
+    void spreadTurnsTowardThePlayersRight() {
+        // yaw 0 faces +Z; the player's right is -X
+        Vector right = RopePhysics.spread(new Vector(0, 0, 1), 0f, 30.0);
+        assertEquals(-0.5, right.getX(), EPS);
+        assertEquals(1.0, right.length(), EPS);
+        assertEquals(0.5, RopePhysics.spread(new Vector(0, 0, 1), 0f, -30.0).getX(), EPS);
+    }
+
+    @Test
+    void wallKickPushesOffAndKeepsSpeedAlongTheWall() {
+        Vector awayFromWall = new Vector(-1, 0, 0);
+        Vector lookIntoWall = new Vector(1, 0, 0);
+
+        Vector result = RopePhysics.wallKick(new Vector(0.9, -0.5, 1.2), awayFromWall, lookIntoWall, 0.8, 0.5);
+
+        assertEquals(-0.8, result.getX(), EPS);
+        assertEquals(0.5, result.getY(), EPS);
+        assertEquals(1.2, result.getZ(), EPS);
+    }
+
+    @Test
+    void wallKickBendsTowardTheLookAndKeepsAFastClimb() {
+        Vector result = RopePhysics.wallKick(new Vector(0, 1.4, 0), new Vector(-1, 0, 0), new Vector(0, 0, 1), 0.8, 0.5);
+
+        assertTrue(result.getX() < -0.5);
+        assertTrue(result.getZ() > 0.5);
+        assertEquals(0.8, Math.hypot(result.getX(), result.getZ()), EPS);
+        assertEquals(1.4, result.getY(), EPS);
+    }
+
+    @Test
+    void spinHitsWhatThePathPassesButNotWhatItMisses() {
+        Vector from = new Vector(0, 1, 0);
+        Vector to = new Vector(3, 1, 3);
+
+        assertTrue(RopePhysics.pathTouches(new BoundingBox(1.2, 0, 1.2, 1.8, 2, 1.8), from, to, 0.5));
+        assertFalse(RopePhysics.pathTouches(new BoundingBox(2.7, 0, 0, 3.3, 2, 0.6), from, to, 0.5));
+        assertFalse(RopePhysics.pathTouches(new BoundingBox(5, 0, 5, 6, 2, 6), from, to, 0.5));
+        assertTrue(RopePhysics.pathTouches(new BoundingBox(-0.3, 0, -0.3, 0.3, 2, 0.3), from, from, 0.5));
     }
 }

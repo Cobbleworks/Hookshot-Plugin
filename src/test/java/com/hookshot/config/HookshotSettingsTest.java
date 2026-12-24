@@ -24,7 +24,10 @@ class HookshotSettingsTest {
         assertEquals(2, settings.maxHooks());
         assertEquals(100.0, settings.gasCapacity());
         assertTrue(settings.releaseOnSneakRelease());
-        assertEquals(0.8, settings.reelSpeed());
+        assertEquals(1.2, settings.reelSpeed());
+        assertEquals(0.85, settings.orbit());
+        assertTrue(settings.doubleFire());
+        assertEquals(15.0, settings.doubleFireSpread());
         assertEquals(0.3, settings.reelAcceleration());
         assertEquals(1.25, settings.groundSlackDrop());
         assertEquals(1.0, settings.burstRedirect());
@@ -34,6 +37,16 @@ class HookshotSettingsTest {
         settings.recipeShape().forEach(row -> row.chars().filter(c -> c != ' ')
                 .forEach(c -> assertTrue(settings.recipeIngredients().containsKey((char) c),
                         "missing ingredient for " + (char) c)));
+    }
+
+    @Test
+    void bundledConfigMatchesTheBuiltInDefaults() {
+        YamlConfiguration bundled = YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml"));
+        YamlConfiguration empty = new YamlConfiguration();
+        empty.set("recipe", bundled.getConfigurationSection("recipe"));
+
+        assertEquals(HookshotSettings.load(bundled, LOGGER, m -> true, m -> true),
+                HookshotSettings.load(empty, LOGGER, m -> true, m -> true));
     }
 
     @Test
