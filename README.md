@@ -127,6 +127,7 @@ All values are in blocks and ticks (20 ticks = 1 second). Apply changes with `/h
 | Key | Default | Purpose |
 |-----|---------|---------|
 | `harness.material` / `harness.color` / `harness.name` | `LEATHER_LEGGINGS` / `#3B2F2F` / `Grapple Harness` | Harness item appearance |
+| `harness.show-own-canisters` | `false` | Whether wearers also see their own gas canisters. Other players always see them |
 | `recipe.enabled` / `recipe.shape` / `recipe.ingredients` | see above | Crafting recipe |
 | `controls.release-on-sneak-release` | `true` | Letting go of Sneak after reeling also lets go of the hooks |
 | `hooks.range` | `40.0` | Maximum firing distance |
