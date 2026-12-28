@@ -10,13 +10,15 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.UUID;
 
-/** Paper 26.2 packet access for client-only displays and passenger lists. */
+/** Packet access of Paper 26.2 and 26.3 for client-only displays and passenger lists. */
 final class HarnessDisplayPackets {
 
     private static final String GAME_PACKET = "net.minecraft.network.protocol.game.Clientbound";
 
     private final Field connection;
-    private final Field attackAnimation;
+    /** Holds the arm swing since 26.3; null before, when the player itself did. */
+    private final Field swingState;
+    private final Field swingProgress;
     private final Method sendPacket;
     private final Method handle;
     private final Method entityType;
@@ -48,7 +50,10 @@ final class HarnessDisplayPackets {
         nonDefaultValues = entityData.getReturnType().getMethod("getNonDefaultValues");
         packDirty = entityData.getReturnType().getMethod("packDirty");
         connection = serverPlayer.getField("connection");
-        attackAnimation = serverPlayer.getField("attackAnim");
+        // The same value the game turns the body by. The public isSwinging() of 26.3 differs from it whenever a swing starts.
+        swingState = swingState();
+        swingProgress = swingState == null ? serverPlayer.getField("attackAnim")
+                : accessible(swingState.getType().getDeclaredField("animation"));
         sendPacket = connection.getType().getMethod("send", packet);
         zeroVelocity = vec3.getField("ZERO").get(null);
 
@@ -66,6 +71,19 @@ final class HarnessDisplayPackets {
         writeVarInt = friendlyByteBuf.getMethod("writeVarInt", int.class);
         writeVarIntArray = friendlyByteBuf.getMethod("writeVarIntArray", int[].class);
         releaseBuffer = byteBuf.getMethod("release");
+    }
+
+    private static Field swingState() throws ClassNotFoundException {
+        try {
+            return accessible(Class.forName("net.minecraft.world.entity.LivingEntity").getDeclaredField("swingState"));
+        } catch (NoSuchFieldException olderVersion) {
+            return null;
+        }
+    }
+
+    private static Field accessible(Field field) {
+        field.setAccessible(true);
+        return field;
     }
 
     Object spawn(BlockDisplay display, Location at) throws ReflectiveOperationException {
@@ -102,7 +120,11 @@ final class HarnessDisplayPackets {
     }
 
     boolean isSwinging(Player player) throws ReflectiveOperationException {
-        return attackAnimation.getFloat(handle.invoke(player)) > 0f;
+        Object swinger = handle.invoke(player);
+        if (swingState != null) {
+            swinger = swingState.get(swinger);
+        }
+        return swingProgress.getFloat(swinger) > 0f;
     }
 
     void send(Player player, Object packet) throws ReflectiveOperationException {

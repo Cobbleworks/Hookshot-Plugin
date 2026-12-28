@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Paper 26.3**: gas canisters show again; the plugin looked for a field that 26.3 no longer has and turned them off at start
 - **Teleport Damage**: a teleport no longer counts as speed for the melee bonus
 - **Ground Rope Yank**: walking over steps, stairs, or small drops while hooked no longer pulls you back toward the anchor; the rope stays slack until you drop `rope.ground-slack-drop` below where you left the ground
 
